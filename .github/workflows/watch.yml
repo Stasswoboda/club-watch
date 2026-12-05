@@ -1,0 +1,42 @@
+name: watch
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"    # проверка сервера каждые 5 минут
+    - cron: "17 3 1 * *"     # раз в месяц отметка, чтобы GitHub не выключил расписание
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Прислать тестовое сообщение в Telegram"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверить сервер
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_IDS: ${{ secrets.CHAT_IDS }}
+          TEST: ${{ inputs.test }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: python3 watch.py
+      - name: Сохранить состояние
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "club-watch"
+            git config user.email "club-watch@users.noreply.github.com"
+            git add status.json
+            git commit -m "status"
+            git push
+          fi
